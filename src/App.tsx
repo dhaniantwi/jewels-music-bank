@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 
 import {
   Song,
@@ -49,6 +49,7 @@ export default function App() {
   );
 
   const [team, setTeam] = useState<TeamMember[]>([]);
+  const [isTeamLoaded, setIsTeamLoaded] = useState(false);
 
   // ============================================================
   // THEME
@@ -327,6 +328,7 @@ export default function App() {
       }));
 
       setTeam(mappedTeam);
+      setIsTeamLoaded(true);
     };
 
     loadTeamFromSupabase();
@@ -899,6 +901,118 @@ export default function App() {
   };
 
   // ============================================================
+  // TEAM DIRECTORY - SUPABASE PERSISTENCE
+  // ============================================================
+
+  const musicTeamMembers = useMemo(() => team.map(member => {
+    const roleText = String(member.role || '').toLowerCase();
+    const normalizedRole =
+      roleText.includes('director') || roleText.includes('admin') ? 'admin_md' :
+      roleText.includes('instrument') || roleText.includes('player') ? 'instrumentalist' :
+      roleText.includes('lead') ? 'lead_vocalist' :
+      roleText.includes('vocal') ? 'backing_vocalist' : 'other';
+
+    return {
+      id: String(member.id),
+      name: member.name,
+      role: normalizedRole,
+      status: 'active',
+      gender: 'other',
+      phone: member.phone || '',
+      email: member.email || '',
+      avatar: member.photoUrl || '',
+      instrument: member.instrumentType || member.voicePart || '',
+      voicePart: member.voicePart || '',
+      joinedAt: '',
+      updatedAt: '',
+      section: member.role || '',
+      isLeader: normalizedRole === 'admin_md',
+      isAvailable: member.isAvailable ?? true,
+    };
+  }), [team]);
+
+  const handleTeamMembersChange = useCallback(async (members: any[]): Promise<void> => {
+    if (!isTeamLoaded) return;
+
+    try {
+      const incomingIds = new Set(
+        members.filter(member => /^\d+$/.test(String(member.id))).map(member => Number(member.id))
+      );
+      const removedIds = team.map(member => Number(member.id))
+        .filter(id => Number.isFinite(id) && !incomingIds.has(id));
+
+      const savedMembers: TeamMember[] = [];
+      for (const member of members) {
+        const originalRole = String(member.section || '');
+        const originalRoleLower = originalRole.toLowerCase();
+        const originalNormalizedRole =
+          originalRoleLower.includes('director') || originalRoleLower.includes('admin') ? 'admin_md' :
+          originalRoleLower.includes('instrument') || originalRoleLower.includes('player') ? 'instrumentalist' :
+          originalRoleLower.includes('lead') ? 'lead_vocalist' :
+          originalRoleLower.includes('vocal') ? 'backing_vocalist' : 'other';
+        const role = originalRole && originalNormalizedRole === member.role
+          ? originalRole
+          : member.role === 'admin_md' ? 'Music Director' :
+            member.role === 'lead_vocalist' ? 'Lead Vocalist' :
+            member.role === 'instrumentalist' ? 'Instrumentalist' :
+            member.role === 'backing_vocalist' ? 'Vocalist' : 'Other';
+
+        const payload: Record<string, unknown> = {
+          name: String(member.name || '').trim(),
+          role,
+          instrument: member.instrument || member.voicePart || null,
+          phone: member.phone || null,
+          email: member.email || null,
+        };
+        if (typeof member.avatar === 'string' && member.avatar.startsWith('https://')) {
+          payload.photo_url = member.avatar;
+        }
+
+        const numericId = /^\d+$/.test(String(member.id)) ? Number(member.id) : null;
+        let row: any;
+        if (numericId !== null) {
+          const { data, error } = await supabase.from('team_members')
+            .update(payload).eq('id', numericId)
+            .select('id,name,role,instrument,phone,email,photo_url').single();
+          if (error) throw error;
+          row = data;
+        } else {
+          const { data, error } = await supabase.from('team_members')
+            .insert(payload)
+            .select('id,name,role,instrument,phone,email,photo_url').single();
+          if (error) throw error;
+          row = data;
+        }
+
+        savedMembers.push({
+          id: row.id,
+          name: row.name,
+          role: row.role || '',
+          type: String(row.role || '').toLowerCase().includes('vocal') ? 'vocal' : String(row.role || '').toLowerCase().includes('instrument') ? 'instrument' : 'director',
+          voicePart: String(row.role || '').toLowerCase().includes('vocal') ? row.instrument || undefined : undefined,
+          instrumentType: String(row.role || '').toLowerCase().includes('instrument') ? row.instrument || undefined : undefined,
+          phone: row.phone || undefined,
+          email: row.email || undefined,
+          isAvailable: member.isAvailable ?? true,
+          photoUrl: row.photo_url || undefined,
+          canEdit: row.name === 'Daniel Antwi',
+        } as TeamMember);
+      }
+
+      // Delete records only after all remaining members were saved successfully.
+      if (removedIds.length > 0) {
+        const { error } = await supabase.from('team_members').delete().in('id', removedIds);
+        if (error) throw error;
+      }
+
+      setTeam(previous => JSON.stringify(previous) === JSON.stringify(savedMembers) ? previous : savedMembers);
+    } catch (error) {
+      console.error('Could not persist team directory to Supabase:', error);
+      alert('The team roster could not be saved to the database. Please try again.');
+    }
+  }, [isTeamLoaded, team]);
+
+  // ============================================================
   // UPDATE MINISTRATION
   // ============================================================
 
@@ -1006,7 +1120,7 @@ export default function App() {
           <Navbar
             activeTab={activeTab}
             setActiveTab={setActiveTab}
-            activeRole="admin_md"
+            activeRole={activeRole}
             onOpenMDLogin={() =>
               setShowMDLogin(true)
             }
@@ -1025,7 +1139,7 @@ export default function App() {
                 songs={songs}
                 ministrations={ministrations}
                 team={team}
-                activeRole="admin_md"
+                activeRole={activeRole}
                 setActiveTab={setActiveTab}
                 onSelectSong={song =>
                   setSelectedSong(song)
@@ -1044,7 +1158,7 @@ export default function App() {
             {activeTab === 'songs' && (
               <SongBankView
                 songs={songs}
-                activeRole="admin_md"
+                activeRole={activeRole}
                 onSelectSong={song =>
                   setSelectedSong(song)
                 }
@@ -1065,7 +1179,7 @@ export default function App() {
                 ministrations={ministrations}
                 songs={songs}
                 team={team}
-                activeRole="admin_md"
+                activeRole={activeRole}
                 selectedMinistration={selectedMinistration}
                 onSelectMinistration={ministration =>
                   setSelectedMinistration(ministration)
@@ -1085,23 +1199,9 @@ export default function App() {
 
             {activeTab === 'team' && (
               <MusicTeamView
-                team={team}
-                activeRole="admin_md"
-                onPhotoSelected={handlePhotoSelected}
-                onAddNewMember={() => {
-                  setEditingMember(null);
-                  setIsAddEditMemberOpen(true);
-                }}
-                onEditMember={member => {
-                  setEditingMember(member);
-                  setIsAddEditMemberOpen(true);
-                }}
-                onDeleteMember={
-                  handleDeleteMember
-                }
-                onTogglePermission={
-                  handleTogglePermission
-                }
+                members={musicTeamMembers as any}
+                activeRole={activeRole}
+                onMembersChange={handleTeamMembersChange}
               />
             )}
           </main>
@@ -1199,23 +1299,9 @@ export default function App() {
 
             {activeTab === 'team' && (
               <MusicTeamView
-                team={team}
+                members={musicTeamMembers as any}
                 activeRole={activeRole}
-                onPhotoSelected={handlePhotoSelected}
-                onAddNewMember={() => {
-                  setEditingMember(null);
-                  setIsAddEditMemberOpen(true);
-                }}
-                onEditMember={member => {
-                  setEditingMember(member);
-                  setIsAddEditMemberOpen(true);
-                }}
-                onDeleteMember={
-                  handleDeleteMember
-                }
-                onTogglePermission={
-                  handleTogglePermission
-                }
+                onMembersChange={handleTeamMembersChange}
               />
             )}
           </main>
