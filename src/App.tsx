@@ -941,11 +941,6 @@ export default function App() {
       const removedIds = team.map(member => Number(member.id))
         .filter(id => Number.isFinite(id) && !incomingIds.has(id));
 
-      if (removedIds.length > 0) {
-        const { error } = await supabase.from('team_members').delete().in('id', removedIds);
-        if (error) throw error;
-      }
-
       const savedMembers: TeamMember[] = [];
       for (const member of members) {
         const role =
@@ -994,6 +989,12 @@ export default function App() {
           photoUrl: row.photo_url || undefined,
           canEdit: row.name === 'Daniel Antwi',
         } as TeamMember);
+      }
+
+      // Delete records only after all remaining members were saved successfully.
+      if (removedIds.length > 0) {
+        const { error } = await supabase.from('team_members').delete().in('id', removedIds);
+        if (error) throw error;
       }
 
       setTeam(previous => JSON.stringify(previous) === JSON.stringify(savedMembers) ? previous : savedMembers);
