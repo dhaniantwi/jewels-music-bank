@@ -1112,7 +1112,7 @@ export default function App() {
           <Navbar
             activeTab={activeTab}
             setActiveTab={setActiveTab}
-            activeRole="admin_md"
+            activeRole={activeRole}
             onOpenMDLogin={() =>
               setShowMDLogin(true)
             }
@@ -1131,7 +1131,7 @@ export default function App() {
                 songs={songs}
                 ministrations={ministrations}
                 team={team}
-                activeRole="admin_md"
+                activeRole={activeRole}
                 setActiveTab={setActiveTab}
                 onSelectSong={song =>
                   setSelectedSong(song)
@@ -1150,7 +1150,7 @@ export default function App() {
             {activeTab === 'songs' && (
               <SongBankView
                 songs={songs}
-                activeRole="admin_md"
+                activeRole={activeRole}
                 onSelectSong={song =>
                   setSelectedSong(song)
                 }
@@ -1171,7 +1171,7 @@ export default function App() {
                 ministrations={ministrations}
                 songs={songs}
                 team={team}
-                activeRole="admin_md"
+                activeRole={activeRole}
                 selectedMinistration={selectedMinistration}
                 onSelectMinistration={ministration =>
                   setSelectedMinistration(ministration)
@@ -1291,8 +1291,8 @@ export default function App() {
 
             {activeTab === 'team' && (
               <MusicTeamView
-                members={musicTeamMembers}
-                activeRole="admin_md"
+                members={musicTeamMembers as any}
+                activeRole={activeRole}
                 onMembersChange={handleTeamMembersChange}
               />
             )}
