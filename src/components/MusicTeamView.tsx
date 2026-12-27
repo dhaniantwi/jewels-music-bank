@@ -3456,22 +3456,23 @@ export const MusicTeamView: React.FC<
 
   useEffect(() => {
     /*
-     * Only synchronize external members if the parent actually
-     * supplied a real directory.
-     *
-     * Empty [] from App is ignored.
+     * App loads the Supabase roster asynchronously. If it was
+     * empty at mount, adopt the parent as soon as the real rows arrive.
+     * A genuinely empty roster remains eligible for local recovery.
      */
 
     if (
-      !externalSource.current
+      !externalSource.current &&
+      externalMembers &&
+      externalMembers.length > 0
     ) {
-      return;
+      externalSource.current = true;
     }
 
     if (
+      !externalSource.current ||
       !externalMembers ||
-      externalMembers.length ===
-        0
+      externalMembers.length === 0
     ) {
       return;
     }
