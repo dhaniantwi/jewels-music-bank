@@ -943,11 +943,19 @@ export default function App() {
 
       const savedMembers: TeamMember[] = [];
       for (const member of members) {
-        const role =
-          member.role === 'admin_md' ? (member.section || 'Music Director') :
-          member.role === 'lead_vocalist' ? 'Lead Vocalist' :
-          member.role === 'instrumentalist' ? 'Instrumentalist' :
-          member.role === 'backing_vocalist' ? 'Vocalist' : (member.section || 'Other');
+        const originalRole = String(member.section || '');
+        const originalRoleLower = originalRole.toLowerCase();
+        const originalNormalizedRole =
+          originalRoleLower.includes('director') || originalRoleLower.includes('admin') ? 'admin_md' :
+          originalRoleLower.includes('instrument') || originalRoleLower.includes('player') ? 'instrumentalist' :
+          originalRoleLower.includes('lead') ? 'lead_vocalist' :
+          originalRoleLower.includes('vocal') ? 'backing_vocalist' : 'other';
+        const role = originalRole && originalNormalizedRole === member.role
+          ? originalRole
+          : member.role === 'admin_md' ? 'Music Director' :
+            member.role === 'lead_vocalist' ? 'Lead Vocalist' :
+            member.role === 'instrumentalist' ? 'Instrumentalist' :
+            member.role === 'backing_vocalist' ? 'Vocalist' : 'Other';
 
         const payload: Record<string, unknown> = {
           name: String(member.name || '').trim(),
@@ -980,9 +988,9 @@ export default function App() {
           id: row.id,
           name: row.name,
           role: row.role || '',
-          type: row.role === 'Vocalist' ? 'vocal' : row.role === 'Instrumentalist' ? 'instrument' : 'director',
-          voicePart: row.role === 'Vocalist' ? row.instrument || undefined : undefined,
-          instrumentType: row.role === 'Instrumentalist' ? row.instrument || undefined : undefined,
+          type: String(row.role || '').toLowerCase().includes('vocal') ? 'vocal' : String(row.role || '').toLowerCase().includes('instrument') ? 'instrument' : 'director',
+          voicePart: String(row.role || '').toLowerCase().includes('vocal') ? row.instrument || undefined : undefined,
+          instrumentType: String(row.role || '').toLowerCase().includes('instrument') ? row.instrument || undefined : undefined,
           phone: row.phone || undefined,
           email: row.email || undefined,
           isAvailable: member.isAvailable ?? true,
