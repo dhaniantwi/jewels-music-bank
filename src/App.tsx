@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 
 import {
   Song,
@@ -931,7 +931,7 @@ export default function App() {
     };
   }), [team]);
 
-  const handleTeamMembersChange = async (members: any[]): Promise<void> => {
+  const handleTeamMembersChange = useCallback(async (members: any[]): Promise<void> => {
     if (!isTeamLoaded) return;
 
     try {
@@ -1001,7 +1001,7 @@ export default function App() {
       console.error('Could not persist team directory to Supabase:', error);
       alert('The team roster could not be saved to the database. Please try again.');
     }
-  };
+  }, [isTeamLoaded, team]);
 
   // ============================================================
   // UPDATE MINISTRATION
