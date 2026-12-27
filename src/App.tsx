@@ -1190,8 +1190,8 @@ export default function App() {
 
             {activeTab === 'team' && (
               <MusicTeamView
-                members={musicTeamMembers}
-                activeRole="admin_md"
+                members={musicTeamMembers as any}
+                activeRole={activeRole}
                 onMembersChange={handleTeamMembersChange}
               />
             )}
